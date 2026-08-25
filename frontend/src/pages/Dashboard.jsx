@@ -8,18 +8,17 @@ function Dashboard({ user, onLogout, darkMode, onToggleTheme }) {
   const [conversation, setConversation] = useState([]);
   const [savedMessages, setSavedMessages] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
     const messages = JSON.parse(localStorage.getItem('savedMessages') || '[]');
     setSavedMessages(messages);
     
-    // Load conversation from localStorage
     const conv = JSON.parse(localStorage.getItem('conversation') || '[]');
     setConversation(conv);
   }, []);
 
-  // Auto scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [conversation]);
@@ -32,7 +31,6 @@ function Dashboard({ user, onLogout, darkMode, onToggleTheme }) {
       return;
     }
 
-    // Add user message to conversation
     const userMessage = {
       id: Date.now(),
       text: message,
@@ -64,19 +62,18 @@ function Dashboard({ user, onLogout, darkMode, onToggleTheme }) {
 
       const data = await response.json();
       
-      // Add bot response
       const botMessage = {
         id: Date.now() + 1,
         text: `Message received ✓ Saved as: ${data.filename.split('_message_')[1]}`,
         sender: 'bot',
-        timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        filename: data.filename // Store filename for later deletion
       };
       
       const finalConversation = [...updatedConversation, botMessage];
       setConversation(finalConversation);
       localStorage.setItem('conversation', JSON.stringify(finalConversation));
       
-      // Add to saved messages
       const newMessage = {
         id: Date.now(),
         text: message,
@@ -91,7 +88,6 @@ function Dashboard({ user, onLogout, darkMode, onToggleTheme }) {
     } catch (err) {
       setError(err.message);
       
-      // Add error message to conversation
       const errorMessage = {
         id: Date.now() + 1,
         text: `Error: ${err.message}`,
@@ -106,10 +102,48 @@ function Dashboard({ user, onLogout, darkMode, onToggleTheme }) {
     }
   };
 
-  const deleteMessage = (id) => {
-    const updatedMessages = savedMessages.filter(msg => msg.id !== id);
-    setSavedMessages(updatedMessages);
-    localStorage.setItem('savedMessages', JSON.stringify(updatedMessages));
+  const deleteMessage = async (id, filename) => {
+    setDeletingId(id);
+    
+    try {
+      // Delete from S3
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/delete-message`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        credentials: 'include',
+        body: JSON.stringify({ filename })
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Failed to delete message');
+      }
+
+      // Remove from saved messages
+      const updatedMessages = savedMessages.filter(msg => msg.id !== id);
+      setSavedMessages(updatedMessages);
+      localStorage.setItem('savedMessages', JSON.stringify(updatedMessages));
+
+      // Remove from conversation - find and remove the corresponding messages
+      const filenamePart = filename.split('_message_')[1];
+      const updatedConversation = conversation.filter(msg => {
+        // Remove bot message that saved this file
+        if (msg.sender === 'bot' && msg.text.includes(filenamePart)) {
+          return false;
+        }
+        return true;
+      });
+      setConversation(updatedConversation);
+      localStorage.setItem('conversation', JSON.stringify(updatedConversation));
+
+      setError('');
+    } catch (err) {
+      setError(`Failed to delete: ${err.message}`);
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const clearConversation = () => {
@@ -137,9 +171,11 @@ function Dashboard({ user, onLogout, darkMode, onToggleTheme }) {
                   <span className="item-text">{msg.text.substring(0, 30)}...</span>
                   <button 
                     className="delete-icon"
-                    onClick={() => deleteMessage(msg.id)}
+                    onClick={() => deleteMessage(msg.id, msg.filename)}
+                    disabled={deletingId === msg.id}
+                    title="Delete from S3 and chat"
                   >
-                    ✕
+                    {deletingId === msg.id ? '⏳' : '✕'}
                   </button>
                 </div>
               ))}

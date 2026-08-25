@@ -120,17 +120,21 @@
   font-size: 14px;
   padding: 2px 4px;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, color 0.2s;
 }
 
 .sidebar-item:hover .delete-icon {
   opacity: 1;
 }
 
-.delete-icon:hover {
+.delete-icon:hover:not(:disabled) {
   color: #ef4444;
 }
 
+.delete-icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 /* Sidebar Footer */
 .sidebar-footer {
   border-top: 1px solid var(--sidebar-border);

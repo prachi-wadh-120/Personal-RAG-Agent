@@ -130,6 +130,39 @@ app.post('/api/save-message', requireAuth, async (req, res) => {
   }
 });
 
+// Delete message from S3
+app.post('/api/delete-message', requireAuth, async (req, res) => {
+  try {
+    const filename = req.body.filename;
+
+    if (!filename) {
+      return res.status(400).json({ error: 'Filename is required' });
+    }
+
+    // Verify the file belongs to the user
+    const username = req.session.user.email.split('@')[0];
+    if (!filename.startsWith(username)) {
+      return res.status(403).json({ error: 'You can only delete your own messages' });
+    }
+
+    // Delete from S3
+    const params = {
+      Bucket: process.env.S3_BUCKET_NAME,
+      Key: filename
+    };
+
+    await s3.deleteObject(params).promise();
+
+    res.json({
+      success: true,
+      message: `Message deleted successfully`
+    });
+  } catch (error) {
+    console.error('S3 delete error:', error);
+    res.status(500).json({ error: `Failed to delete message: ${error.message}` });
+  }
+});
+
 // Logout
 app.get('/api/logout', (req, res) => {
   req.session.destroy((err) => {
