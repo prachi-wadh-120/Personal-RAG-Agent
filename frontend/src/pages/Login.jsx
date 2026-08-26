@@ -50,8 +50,8 @@ function Login({ onLoginSuccess }) {
   return (
     <div className="login-container">
       <div className="login-box">
-        <h1> Message Saver</h1>
-        <p className="subtitle">Save your thoughts securely to the cloud</p>
+        <h1>Supply Chain Coordinator</h1>
+        <p className="subtitle"></p>
         <div className="google-signin">
           <div ref={googleButtonRef}></div>
         </div>

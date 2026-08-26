@@ -12,7 +12,7 @@ const app = express();
 
 // Middleware
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: process.env.FRONTEND_URL || 'https://personal-rag-agent-kappa.vercel.app',
   credentials: true
 }));
 app.use(express.json());
@@ -41,7 +41,7 @@ const oauth2Client = new OAuth2Client(GOOGLE_CLIENT_ID);
 const s3 = new AWS.S3({
   accessKeyId: process.env.AWS_ACCESS_KEY_ID,
   secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION || 'us-east-1'
+  region: process.env.AWS_REGION || 'us-east-2'
 });
 
 // Middleware to check authentication
